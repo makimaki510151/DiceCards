@@ -12,8 +12,9 @@ const $handArea = document.getElementById('hand-area');
 const $diceFormulaArea = document.getElementById('dice-formula-area');
 // 👈 ゲーム終了オーバーレイの要素を取得
 const $gameEndOverlay = document.getElementById('game-end-overlay');
-const $finalScore = document.getElementById('overlay-final-score'); // 👈 HTMLに合わせてIDを修正
-const $finalHighScore = document.getElementById('overlay-final-high-score'); // 👈 HTMLに合わせてIDを修正
+const $finalScore = document.getElementById('overlay-final-score');
+const $finalHighScore = document.getElementById('overlay-final-high-score');
+const $finalFormula = document.getElementById('overlay-final-formula');
 
 let currentSelectedCardData = null; // { handIndex: number, cardId: string, targetType: string, cardElement: Element }
 let diceAnimationInterval = null;
@@ -117,6 +118,8 @@ export function renderDiceFormula(data, isStopping = false) {
     // ターゲットのハイライトを解除
     document.querySelectorAll('.dice-slot, .operator-slot').forEach(el => {
         el.classList.remove('selected-target');
+        // 👈 グループ化のクラスも解除
+        el.classList.remove('group-start', 'group-end');
     });
 
     // 👈 CARD_USE フェーズでもローリングを開始したいので、フラグを調整
@@ -128,6 +131,15 @@ export function renderDiceFormula(data, isStopping = false) {
         $diceSlot.classList.add('dice-slot');
         $diceSlot.dataset.slotType = 'die';
         $diceSlot.dataset.index = i;
+        
+        // 🌟 グループ化のクラスを追加 (変更点)
+        // D[i] O[i] D[i+1] の形式で括弧を付けるため、グループのstartはD[i]、endはD[i+1]
+        const isStart = data.groupingRanges.some(g => g.start === i);
+        const isEnd = data.groupingRanges.some(g => g.end === i);
+        
+        if (isStart) $diceSlot.classList.add('group-start');
+        if (isEnd) $diceSlot.classList.add('group-end');
+        // -------------------------
 
         if (data.phase === 'RESULT') {
             // 確定値（点）を表示
@@ -285,9 +297,15 @@ function handleTargetSelection(e) { // 👈 関数名を合わせる
  * (NEW) ゲーム終了オーバーレイの表示
  */
 export function showGameEndOverlay(finalScore, highScore) {
-    // 👈 オーバーレイ要素がnullでないか確認
+    // ... (既存のスコア表示ロジック)
     if ($finalScore) $finalScore.textContent = finalScore;
     if ($finalHighScore) $finalHighScore.textContent = highScore;
+
+    // 👈 最終計算式を表示
+    // gameCore.js から gameData をインポートしていることを前提
+    if ($finalFormula && gameData && gameData.finalFormula) {
+        $finalFormula.textContent = gameData.finalFormula;
+    }
 
     // オーバーレイを表示
     if ($gameEndOverlay) $gameEndOverlay.classList.remove('hidden');

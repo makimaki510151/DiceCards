@@ -9,6 +9,8 @@
     --card-bg: #fff;
     --card-border: #ddd;
     --die-bg: #e0e0e0;
+    /* 🌟 グループ化の括弧色 */
+    --group-color: #3f51b5;
 }
 
 body {
@@ -91,7 +93,38 @@ header {
     /* paddingを解除してpipsの領域を確保 */
     overflow: hidden;
     /* pipsがはみ出さないように */
+    /* 🌟 括弧の疑似要素の基準点にするため */
+    position: relative;
 }
+
+/* 🌟 グループ化されたダイススロットに視覚的な括弧を追加 (変更点) */
+.dice-slot.group-start::before {
+    content: '(';
+    position: absolute;
+    left: -15px; /* ダイスの左側に配置 */
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 2.5em;
+    color: var(--group-color);
+    font-weight: bolder;
+    /* スロットより手前に */
+    z-index: 10; 
+}
+
+.dice-slot.group-end::after {
+    content: ')';
+    position: absolute;
+    right: -15px; /* ダイスの右側に配置 */
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 2.5em;
+    color: var(--group-color);
+    font-weight: bolder;
+    /* スロットより手前に */
+    z-index: 10;
+}
+/* ---------------------------------------------------- */
+
 
 /* ダイスが振られている状態 */
 .dice-slot.rolling {
