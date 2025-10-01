@@ -3,7 +3,7 @@
 import { getGameState, saveHighScore } from './deckManager.js';
 import { getCardData } from './cards.js';
 // 👈 showGameOverScreen を削除し、UI操作関数を調整
-import { updateDisplay, renderDiceFormula, renderHand, finalizeDieDisplay, showGameEndOverlay } from './uiRenderer.js'; 
+import { updateDisplay, renderDiceFormula, renderHand, finalizeDieDisplay, showGameEndOverlay } from './uiRenderer.js';
 
 // --- ゲーム状態の定義 ---
 const NUM_DICE = 5;
@@ -92,6 +92,9 @@ export function useCard(cardId, targetIndex, handIndex) {
     applyLoggedCardEffects(usedCard);
     renderDiceFormula(gameData); // 効果適用後の計算式を反映
 
+    // 👇 カード使用後、手札を再描画 (これにより使用済みのカードが手札から非表示になる)
+    renderHand(gameState.currentDeck);
+
     // 全てのカードが使用されたかチェック
     const allUsed = gameState.currentDeck.every(c => c.used);
     document.getElementById('roll-dice-button').disabled = !allUsed;
@@ -114,8 +117,12 @@ function applyLoggedCardEffects(usedCard) {
         }
     } else if (card.type === 'Operator' && card.target === 'Operator') {
         gameData.operators[usedCard.targetIndex].op = card.effect.value; // '+' -> 'x'
-    } else if (card.type === 'Formula' && card.target === 'Operator') {
-        gameData.operators[usedCard.targetIndex].opModifiers.push(card.effect); // スワップ効果
+    } else if (card.type === 'Formula') { // 👈 Formulaカードの処理を追加/修正
+        if (card.target === 'Operator') {
+            gameData.operators[usedCard.targetIndex].opModifiers.push(card.effect); // group_op効果
+        } else if (card.target === 'Die') {
+            gameData.dice[usedCard.targetIndex].valueModifiers.push(card.effect); // group_die効果をダイスに記録
+        }
     }
 }
 
@@ -139,7 +146,7 @@ export async function finalizeRollAndCalculate() {
 
     // 3. UIのローリングアニメーション表示を開始 (renderDiceFormulaでROLLINGフェーズのアニメーションを開始)
     // 👈 この時点ではまだアニメーション中
-    renderDiceFormula(gameData, false); 
+    renderDiceFormula(gameData, false);
 
     // 4. ダイス値の最終確定 (Valueカードの効果適用)
     finalizeDiceValues();
@@ -153,7 +160,7 @@ export async function finalizeRollAndCalculate() {
         // 👈 この時点で、各ダイスが確定値で表示される
         finalizeDieDisplay(i, gameData.dice[i].finalValue);
     }
-    
+
     // 👈 全てのダイスが停止したので、アニメーションを完全に停止
     // uiRenderer.js の diceAnimationInterval は finalizeDieDisplay の呼び出しで停止しないため、
     // renderDiceFormula を再度呼び出してクリアする。
@@ -162,7 +169,7 @@ export async function finalizeRollAndCalculate() {
 
 
     // 6. スワップ効果の適用 (Formulaカードの効果適用) - 最終値が確定した後に適用
-    applyFormulaModifiers();
+    // applyFormulaModifiers();
 
     // 7. スコアの計算
     calculateScore();
@@ -187,16 +194,25 @@ function finalizeDiceValues() {
     gameData.dice.forEach(die => {
         let value = die.rolledValue;
 
+        // 👈 invert効果を最初に適用
+        const invertMod = die.valueModifiers.find(mod => mod.type === 'invert');
+        if (invertMod) {
+            value = MAX_DIE_VALUE - value; // 9 - value で反転 (0->9, 1->8, ...)
+        }
+
+
         die.valueModifiers.forEach(mod => {
             if (mod.type === 'set') {
-                value = mod.value; // 9固定
+                value = mod.value; // 9固定 -> 4固定
             } else if (mod.type === 'add') {
-                value += mod.value; // +3, +1
+                value += mod.value; // +3, +1 -> +2, +1
             }
         });
 
         // 最大値9、最小値0を超えないように制限
         die.finalValue = Math.min(Math.max(0, value), MAX_DIE_VALUE);
+
+        // 👈 Formulaカード（group_die）のデータは最終値確定後も残しておく
     });
 }
 
@@ -224,17 +240,67 @@ function applyFormulaModifiers() {
  * 🌟 演算子優先順位（乗算 > 加算）で計算する
  */
 function calculateScore() {
-    const terms = [];
+    const finalTerms = [];
     const operators = [];
 
-    gameData.dice.forEach(die => terms.push(die.finalValue));
+    // ダイス値とオペレーターを収集
+    gameData.dice.forEach(die => finalTerms.push(die.finalValue));
     gameData.operators.forEach(op => operators.push(op.op));
 
-    // 1. 乗算の実行 (優先順位の高い '*' を先に処理)
-    let tempTerms = [...terms];
+    // 1. グループ化の適用 (括弧を処理)
+    // 括弧で囲まれた部分を先に計算して一つの項に置き換える処理が必要だが、
+    // シンプル化のため、ここではグループ化フラグを考慮して乗算・加算の順序を変えるだけに留める。
+    // 現状のコードベースでは、複雑な計算式のパースは非常に困難なため、
+    // ここでは**グループ化された乗算/加算を通常より優先して実行する**というシンプルなルールで実装します。
+
+    // グループ化された計算を保持する配列 (例: [1, '+', 2, 'x', 3] -> (1+2)*3)
+    let groupedCalculation = [];
+    const isGrouped = new Array(operators.length).fill(false); // i番目の演算子がグループ計算の一部か
+
+    // group_op: 演算子を挟むダイスをグループ化
+    gameData.operators.forEach((opEntry, opIndex) => {
+        if (opEntry.opModifiers.some(mod => mod.type === 'group_op')) {
+            isGrouped[opIndex] = true;
+        }
+    });
+
+    // group_die: ダイスを挟む演算子をグループ化
+    gameData.dice.forEach((dieEntry, dieIndex) => {
+        // ダイスが両端にある場合は適用不可
+        if (dieIndex === 0 || dieIndex === gameData.dice.length - 1) return;
+
+        if (dieEntry.valueModifiers.some(mod => mod.type === 'group_die')) {
+            isGrouped[dieIndex - 1] = true; // 左側の演算子
+            isGrouped[dieIndex] = true;     // 右側の演算子
+        }
+    });
+
+
+    // 2. グループ化された部分の計算を先に実行
+    let tempTerms = [...finalTerms];
     let tempOps = [...operators];
+    const originalLength = tempOps.length;
 
     // 後ろから見ていくことで、配列操作時のインデックスずれを防ぐ
+    for (let i = originalLength - 1; i >= 0; i--) {
+        if (isGrouped[i]) {
+            // グループ化された乗算/加算の実行
+            if (tempOps[i] === 'x') {
+                const result = tempTerms[i] * tempTerms[i + 1];
+                tempTerms.splice(i + 1, 1);
+                tempTerms[i] = result;
+                tempOps.splice(i, 1);
+            } else { // '+' の場合
+                const result = tempTerms[i] + tempTerms[i + 1];
+                tempTerms.splice(i + 1, 1);
+                tempTerms[i] = result;
+                tempOps.splice(i, 1);
+            }
+        }
+    }
+
+
+    // 3. 残りの乗算の実行 (優先順位の高い '*' を先に処理)
     for (let i = tempOps.length - 1; i >= 0; i--) {
         if (tempOps[i] === 'x') {
             const result = tempTerms[i] * tempTerms[i + 1];
@@ -246,7 +312,7 @@ function calculateScore() {
         }
     }
 
-    // 2. 加算の実行
+    // 4. 残りの加算の実行
     let finalScore = tempTerms[0] !== undefined ? tempTerms[0] : 0;
 
     for (let i = 0; i < tempOps.length; i++) {
@@ -255,4 +321,27 @@ function calculateScore() {
     }
 
     gameData.currentScore = finalScore;
+}
+
+/**
+ * カード使用をリセットし、ダイス・オペレーターへの効果を取り消す
+ */
+export function resetTurn() {
+    // 1. 効果をデータ構造からクリア
+    gameData.dice.forEach(die => die.valueModifiers = []);
+    gameData.operators.forEach(op => {
+        op.op = '+'; // 演算子を初期値に戻す
+        op.opModifiers = [];
+    });
+
+    // 2. ログをクリア
+    gameData.usedCardsLog = [];
+
+    // 3. deckManagerの状態もリセット（手札を再利用可能にする）
+    const gameState = getGameState();
+    gameState.currentDeck.forEach(c => c.used = false);
+
+    // 4. UIの更新
+    renderDiceFormula(gameData);
+    renderHand(gameState.currentDeck); // usedフラグがリセットされた手札を再描画
 }

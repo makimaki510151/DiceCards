@@ -34,7 +34,7 @@ function renderDiePips(value, finalized) {
 
     // 1-9のダイス目の点（pips）を描画。
     const pipCount = value;
-    
+
     let html = `<div class="die-pips die-value-${pipCount}">`;
     // 1-9のダイス目のクラスを付けてCSSで制御
     // クラス名で何個の点が必要かをCSSに伝える
@@ -42,7 +42,7 @@ function renderDiePips(value, finalized) {
         html += `<span class="pip"></span>`;
     }
     html += `</div>`;
-    
+
     return html;
 }
 
@@ -52,13 +52,13 @@ function renderDiePips(value, finalized) {
  */
 function renderRandomDiePips() {
     const randomValue = Math.floor(Math.random() * 9) + 1; // 1-9のランダムな値
-    
+
     let html = `<div class="die-pips die-value-${randomValue}">`;
     for (let i = 0; i < randomValue; i++) {
         html += `<span class="pip"></span>`;
     }
     html += `</div>`;
-    
+
     return html;
 }
 
@@ -77,22 +77,22 @@ export function updateDisplay() {
  * @param {Array<object>} deck - 現在のデッキ (idとusedフラグを持つ)
  */
 export function renderHand(deck) {
-// (変更なし)
+    // (変更なし)
     $handArea.innerHTML = '';
 
     deck.forEach((cardEntry, index) => {
+        if (cardEntry.used) {
+            return;
+        }
+
         const card = getCardData(cardEntry.id);
         const cardElement = document.createElement('div');
         cardElement.innerHTML = renderCardHTML(card, index, 'hand');
 
         const $cardItem = cardElement.firstElementChild;
 
-        if (cardEntry.used) {
-            $cardItem.classList.add('used');
-        } else {
-            // 未使用のカードにクリックイベントを追加
-            $cardItem.addEventListener('click', () => selectCardToUse(index, cardEntry.id, card, $cardItem));
-        }
+        $cardItem.addEventListener('click', () => selectCardToUse(index, cardEntry.id, card, $cardItem));
+
 
         $handArea.appendChild($cardItem);
     });
@@ -104,13 +104,13 @@ export function renderHand(deck) {
  * @param {boolean} [isStopping=false] - 停止プロセス中かどうか (finalizeRollAndCalculateから呼ばれる)
  */
 export function renderDiceFormula(data, isStopping = false) {
-    
+
     // 👈 アニメーションのクリアは最初に
     if (isStopping && diceAnimationInterval) {
         clearInterval(diceAnimationInterval);
         diceAnimationInterval = null;
     }
-    
+
     $diceFormulaArea.innerHTML = '';
 
 
@@ -118,7 +118,7 @@ export function renderDiceFormula(data, isStopping = false) {
     document.querySelectorAll('.dice-slot, .operator-slot').forEach(el => {
         el.classList.remove('selected-target');
     });
-    
+
     // 👈 CARD_USE フェーズでもローリングを開始したいので、フラグを調整
     const isRollingOrCardUse = data.phase === 'ROLLING' || data.phase === 'CARD_USE';
 
@@ -136,17 +136,17 @@ export function renderDiceFormula(data, isStopping = false) {
             $diceSlot.removeEventListener('click', handleTargetSelection);
         } else {
             // カード使用フェーズ/ロール準備中/ローリング中
-            
+
             if (isRollingOrCardUse) {
-                 // 👈 CARD_USE フェーズでもローリングアニメーション用のクラスを追加
+                // 👈 CARD_USE フェーズでもローリングアニメーション用のクラスを追加
                 $diceSlot.classList.add('rolling');
                 // 初期は空にして、setIntervalでランダムな目を設定
                 $diceSlot.innerHTML = '';
             } else {
                 // 初期化時など、未確定の'?'を表示 (resetGame時に走る)
-                $diceSlot.innerHTML = renderDiePips(0, false); 
+                $diceSlot.innerHTML = renderDiePips(0, false);
             }
-            
+
             // クリックハンドラはカード使用フェーズでのみ有効
             if (data.phase === 'CARD_USE') {
                 $diceSlot.addEventListener('click', handleTargetSelection);
@@ -182,7 +182,7 @@ export function renderDiceFormula(data, isStopping = false) {
             });
         }, 100); // 100msごとに更新
     }
-    
+
     // 確定ロール後に、最終的な計算式と結果を表示
     if (data.phase === 'RESULT') {
         const resultSpan = document.createElement('span');
@@ -205,7 +205,7 @@ export function finalizeDieDisplay(index, finalValue) {
     if ($diceSlot) {
         $diceSlot.classList.remove('rolling');
         // 最終値（点）に切り替え
-        $diceSlot.innerHTML = renderDiePips(finalValue, true); 
+        $diceSlot.innerHTML = renderDiePips(finalValue, true);
     }
 }
 
@@ -215,7 +215,7 @@ export function finalizeDieDisplay(index, finalValue) {
  * 手札からカードを選択
  */
 function selectCardToUse(handIndex, cardId, cardData, $cardElement) {
-// (変更なし)
+    // (変更なし)
     // 既に選択中のカードがあれば解除
     document.querySelectorAll('.card-item:not(.used)').forEach(el => {
         el.classList.remove('selected');
@@ -242,7 +242,7 @@ function selectCardToUse(handIndex, cardId, cardData, $cardElement) {
  * ターゲット選択のためのハイライト表示
  */
 function highlightTargets(targetType) {
-// (変更なし)
+    // (変更なし)
     // 全てのターゲット要素から既存のハイライトを解除
     document.querySelectorAll('.dice-slot, .operator-slot').forEach(el => {
         el.classList.remove('selected-target');
@@ -257,26 +257,25 @@ function highlightTargets(targetType) {
 /**
  * ダイス/オペレーターのクリックハンドラ
  */
-function handleTargetSelection(e) {
-// (変更なし)
-    if (!currentSelectedCardData) return;
+function handleTargetSelection(e) { // 👈 関数名を合わせる
+    if (gameData.phase !== 'CARD_USE') return;
+    if (!currentSelectedCardData) return; // カードが選択されていない
 
     const $target = e.currentTarget;
-    const slotType = $target.dataset.slotType;
+    const slotType = $target.dataset.slotType; // 'die' または 'operator'
     const index = parseInt($target.dataset.index);
 
-    // 選択されたカードが要求するターゲットタイプと一致するか確認
-    if (currentSelectedCardData.targetType.toLowerCase() === slotType) {
+    // カードデータに格納されているターゲットタイプは 'Die' や 'Operator' のように大文字始まり（cards.js参照）
+    const requiredTarget = currentSelectedCardData.targetType;
+    if (requiredTarget && requiredTarget.toLowerCase() === slotType) {
+
         const { cardId, handIndex, cardElement } = currentSelectedCardData;
 
-        // カード使用ロジックを実行
+        // カード使用ロジックを実行 (useCard は gameCore.js からインポートされているはず)
         if (useCard(cardId, index, handIndex)) {
             // 成功した場合、カードとターゲットの選択状態を解除
-            cardElement.classList.remove('selected');
-            document.querySelectorAll('.dice-slot, .operator-slot').forEach(el => {
-                el.classList.remove('selected-target');
-            });
             currentSelectedCardData = null;
+            updateDisplay(); // 👈 必要に応じて追加
         }
     }
 }
@@ -289,7 +288,7 @@ export function showGameEndOverlay(finalScore, highScore) {
     // 👈 オーバーレイ要素がnullでないか確認
     if ($finalScore) $finalScore.textContent = finalScore;
     if ($finalHighScore) $finalHighScore.textContent = highScore;
-    
+
     // オーバーレイを表示
     if ($gameEndOverlay) $gameEndOverlay.classList.remove('hidden');
 }

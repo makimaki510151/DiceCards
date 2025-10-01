@@ -4,10 +4,10 @@ import {
     getGameState, renderCardPool, finalizeDeck
 } from './deckManager.js';
 import {
-    resetGame, finalizeRollAndCalculate, useCard
+    resetGame, finalizeRollAndCalculate, resetTurn
 } from './gameCore.js';
 import {
-    showTitleScreen as uiShowTitleScreen, showDeckSelectionScreen, updateDisplay, renderHand 
+    showTitleScreen as uiShowTitleScreen, showDeckSelectionScreen, updateDisplay
 } from './uiRenderer.js';
 
 
@@ -23,7 +23,7 @@ export function showScreen(screenElement) {
     // 👈 存在する要素のみを処理リストに残す
     [$titleScreen, $deckSelectionScreen, $gameContainer].forEach(el => {
         if (el) { // 念のためnullチェック
-             el.classList.add('hidden');
+            el.classList.add('hidden');
         }
     });
     screenElement.classList.remove('hidden');
@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const gameState = getGameState();
         gameState.currentDeck.forEach(c => c.used = false);
 
-        renderHand(gameState.currentDeck); 
+        resetTurn();
         document.getElementById('roll-dice-button').disabled = true;
         document.getElementById('reset-turn-button').disabled = true;
     });
