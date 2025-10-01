@@ -68,6 +68,23 @@ header {
     font-size: 1.5em;
 }
 
+/* 🌟 グループ化の括弧要素のスタイル (変更点) */
+.group-paren {
+    /* flexアイテムとしてダイス/演算子スロットと同じ高さに揃える */
+    align-self: center;
+    font-size: 2.5em;
+    /* 大きく表示 */
+    color: var(--group-color);
+    font-weight: bolder;
+    margin: 0 2px;
+    /* 括弧の左右に少し間隔 */
+    cursor: default;
+    /* クリック不可に */
+    user-select: none;
+    line-height: 1;
+    /* 高さ調整 */
+}
+
 .dice-slot,
 .operator-slot {
     margin: 0 5px;
@@ -97,32 +114,6 @@ header {
     position: relative;
 }
 
-/* 🌟 グループ化されたダイススロットに視覚的な括弧を追加 (変更点) */
-.dice-slot.group-start::before {
-    content: '(';
-    position: absolute;
-    left: -15px; /* ダイスの左側に配置 */
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 2.5em;
-    color: var(--group-color);
-    font-weight: bolder;
-    /* スロットより手前に */
-    z-index: 10; 
-}
-
-.dice-slot.group-end::after {
-    content: ')';
-    position: absolute;
-    right: -15px; /* ダイスの右側に配置 */
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 2.5em;
-    color: var(--group-color);
-    font-weight: bolder;
-    /* スロットより手前に */
-    z-index: 10;
-}
 /* ---------------------------------------------------- */
 
 
