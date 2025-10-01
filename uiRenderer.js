@@ -23,43 +23,21 @@ let diceAnimationInterval = null;
 // --- ダイス目の描画ヘルパー関数 ---
 
 /**
- * ダイス目を点（pips）で描画するHTMLコンテンツを生成
- * @param {number} value - ダイスの値 (0-9)
- * @param {boolean} finalized - 最終値か否か。0の場合は'?'、1-9はpips表示。
- * @returns {string} - ダイス目のHTML
+ * ダイス目（pips）のHTMLを生成
+ * @param {number} value - ダイスの値 (1-9)
+ * @returns {string} - ダイス目pipsのHTML
  */
-function renderDiePips(value, finalized) {
-    // 👈 ローリング中は renderRandomDiePips が処理するため、ここでは確定値/初期値のみ処理
-    if (!finalized && gameData.phase !== 'RESULT') return '<span>?</span>';
-    if (value === 0 && finalized) return '<span>0</span>';
+function renderDiePipsHTML(value) {
+    // 0以下の値はpipsを生成しない
+    if (value <= 0 || value > 9) return '';
 
-    // 1-9のダイス目の点（pips）を描画。
-    const pipCount = value;
-
-    let html = `<div class="die-pips die-value-${pipCount}">`;
+    let html = `<div class="die-pips die-value-${value}">`;
     // 1-9のダイス目のクラスを付けてCSSで制御
-    // クラス名で何個の点が必要かをCSSに伝える
-    for (let i = 0; i < pipCount; i++) {
+    for (let i = 0; i < value; i++) {
+        // NOTE: CSSで制御するために、spanタグの数は値に合わせる
         html += `<span class="pip"></span>`;
     }
     html += `</div>`;
-
-    return html;
-}
-
-/**
- * (NEW) ローリング中にランダムなダイス目（点）のHTMLを生成
- * @returns {string} - ランダムなダイス目のHTML
- */
-function renderRandomDiePips() {
-    const randomValue = Math.floor(Math.random() * 9) + 1; // 1-9のランダムな値
-
-    let html = `<div class="die-pips die-value-${randomValue}">`;
-    for (let i = 0; i < randomValue; i++) {
-        html += `<span class="pip"></span>`;
-    }
-    html += `</div>`;
-
     return html;
 }
 
@@ -100,6 +78,55 @@ export function renderHand(deck) {
 }
 
 /**
+ * カードをクリックした時の処理（選択状態にする）
+ */
+function selectCardToUse(handIndex, cardId, card, cardElement) {
+    if (gameData.phase !== 'CARD_USE') return;
+
+    // 既存の選択状態を解除
+    if (currentSelectedCardData) {
+        currentSelectedCardData.cardElement.classList.remove('selected');
+    }
+
+    // ターゲットのハイライト解除は、常に実行
+    document.querySelectorAll('.dice-slot, .operator-slot, .group-paren').forEach(el => {
+        el.classList.remove('selected-target');
+    });
+
+    // 既に選択中のカードを再度クリックした場合 (トグル処理)
+    if (currentSelectedCardData && currentSelectedCardData.handIndex === handIndex) {
+        currentSelectedCardData = null;
+        return;
+    }
+
+    // 新しいカードの選択状態を設定
+    currentSelectedCardData = { handIndex, cardId, targetType: card.target, cardElement };
+    cardElement.classList.add('selected');
+
+    // ターゲットタイプに応じてスロットをハイライト
+    const targetType = card.target.toLowerCase(); // 'Die' -> 'die', 'Operator' -> 'operator'
+
+    if (targetType === 'die') {
+        document.querySelectorAll('.dice-slot').forEach(el => {
+            el.classList.add('selected-target');
+        });
+    } else if (targetType === 'operator') {
+        document.querySelectorAll('.operator-slot').forEach(el => {
+            el.classList.add('selected-target');
+        });
+    }
+
+    // ターゲットが必要ないカードの場合は、カードを選択した時点で効果を適用
+    if (targetType === 'none') {
+        if (useCard(cardId, null, handIndex)) {
+            currentSelectedCardData = null; // 成功したら選択解除
+            cardElement.classList.remove('selected');
+        }
+    }
+}
+
+
+/**
  * ダイスと計算式をレンダリング
  * @param {object} data - gameData
  * @param {boolean} [isStopping=false] - 停止プロセス中かどうか (finalizeRollAndCalculateから呼ばれる)
@@ -116,13 +143,11 @@ export function renderDiceFormula(data, isStopping = false) {
 
     // ターゲットのハイライトを解除
     document.querySelectorAll('.dice-slot, .operator-slot, .group-paren').forEach(el => {
-        el.classList.remove('selected-target');
-        // 👈 グループ化のクラスは疑似要素の時に使用していたため、ここでは不要だが念のため
-        el.classList.remove('group-start', 'group-end'); 
+        el.classList.remove('selected-target'); 
+        el.classList.remove('group-start', 'group-end');
     });
 
     const isRollingOrCardUse = data.phase === 'ROLLING' || data.phase === 'CARD_USE';
-
     const NUM_DICE = data.dice.length;
 
     // 🌟 括弧表示のためのヘルパー関数 (NEW)
@@ -133,8 +158,8 @@ export function renderDiceFormula(data, isStopping = false) {
         return data.groupingRanges.some(g => g.end === dieIndex);
     }
 
+
     for (let i = 0; i < NUM_DICE; i++) {
-        
         // 1. (変更点) グループ開始括弧の挿入: Die[i] の直前
         if (isGroupStart(i)) {
             // 独立した要素として括弧を挿入
@@ -142,144 +167,91 @@ export function renderDiceFormula(data, isStopping = false) {
         }
 
         // 2. ダイススロットの描画
+        const die = data.dice[i];
+        const isRolling = data.phase === 'ROLLING';
+        
+        // CARD_USEフェーズではrolledValue (カード効果適用済み)、RESULTではfinalValue
+        let dieValue = (data.phase === 'RESULT') ? die.finalValue : die.rolledValue; 
+        dieValue = Math.max(0, Math.min(9, dieValue)); // 0-9にクリップ
+
         const $diceSlot = document.createElement('div');
         $diceSlot.classList.add('dice-slot');
         $diceSlot.dataset.slotType = 'die';
         $diceSlot.dataset.index = i;
+
+        if (isRolling) {
+            $diceSlot.classList.add('rolling');
+        } 
         
-        // 以前の疑似要素用のグループ化クラスは、ここでは削除（HTML要素として括弧を挿入するため）
-        // $diceSlot.classList.add('group-start');
-        // $diceSlot.classList.add('group-end');
+        // pips と value-text を両方挿入し、CSSで表示を制御する
+        const textDisplay = dieValue > 0 ? dieValue : (data.phase === 'RESULT' ? die.finalValue : '?');
+        $diceSlot.innerHTML = renderDiePipsHTML(dieValue) + `<span class="value-text">${textDisplay}</span>`;
 
-        if (data.phase === 'RESULT') {
-            // 確定値（点）を表示
-            $diceSlot.innerHTML = renderDiePips(data.dice[i].finalValue, true);
-            $diceSlot.classList.remove('rolling');
-            $diceSlot.removeEventListener('click', handleTargetSelection);
+
+        // 4. クリックイベントリスナーの設定
+        // ターゲットスロットとして機能する場合にのみクリック可能
+        if (isRollingOrCardUse) {
+            $diceSlot.addEventListener('click', () => handleSlotClick($diceSlot));
         } else {
-            // カード使用フェーズ/ロール準備中/ローリング中
-            if (isRollingOrCardUse) {
-                // 👈 CARD_USE フェーズでもローリングアニメーション用のクラスを追加
-                $diceSlot.classList.add('rolling');
-                // 初期は空にして、setIntervalでランダムな値を設定
-                $diceSlot.innerHTML = ''; 
-                // ターゲット選択のイベントリスナーを設定
-                $diceSlot.addEventListener('click', handleTargetSelection);
-            } else {
-                 // ロール前でカード使用フェーズではない場合 (Shouldn't happen)
-                $diceSlot.innerHTML = renderDiePips(data.dice[i].rolledValue, false);
-            }
+            // ロールボタン押下後の結果表示フェーズではクリック不可
+            $diceSlot.style.cursor = 'default';
         }
-        $diceFormulaArea.appendChild($diceSlot); // $diceSlotをエリアに追加
+        $diceFormulaArea.appendChild($diceSlot);
 
-
-        // 3. (変更点) グループ終了括弧の挿入: Die[i] の直後
+        // 5. グループ終了括弧の挿入: Die[i] の直後
         if (isGroupEnd(i)) {
-            // 独立した要素として括弧を挿入
             $diceFormulaArea.innerHTML += `<div class="group-paren right-paren" data-index="${i}">)</div>`;
         }
 
 
-        // 4. 演算子スロットの描画 (最後のダイスでなければ)
-        if (i < data.dice.length - 1) {
-            const op = data.operators[i].op;
-            const $opSlot = document.createElement('div');
+        // 6. オペレータースロットの描画 (最後のダイス以外)
+        if (i < NUM_DICE - 1) {
+            const op = data.operators[i];
+            const opText = op.op || '+';
 
+            const $opSlot = document.createElement('div');
             $opSlot.classList.add('operator-slot');
             $opSlot.dataset.slotType = 'operator';
             $opSlot.dataset.index = i;
-            $opSlot.innerHTML = `<span class="operator">${op}</span>`;
+            $opSlot.textContent = opText;
 
-            if (data.phase === 'CARD_USE') {
-                $opSlot.addEventListener('click', handleTargetSelection);
+            // 4. クリックイベントリスナーの設定
+            if (isRollingOrCardUse) {
+                $opSlot.addEventListener('click', () => handleSlotClick($opSlot));
+            } else {
+                $opSlot.style.cursor = 'default';
             }
             $diceFormulaArea.appendChild($opSlot);
         }
     }
 
-    // 5. アニメーションの開始/継続
-    if (data.phase === 'ROLLING' && !isStopping && !diceAnimationInterval) {
-        startDiceAnimation();
-    }
-}
 
-
-/**
- * ダイスアニメーションを開始
- */
-function startDiceAnimation() {
-    if (diceAnimationInterval) {
-        clearInterval(diceAnimationInterval);
-    }
-    const $diceSlots = document.querySelectorAll('.dice-slot.rolling');
-    
-    // 100msごとに全てのローリング中のダイス目をランダムに更新
-    diceAnimationInterval = setInterval(() => {
-        $diceSlots.forEach($slot => {
-            $slot.innerHTML = renderRandomDiePips();
-        });
-    }, 100);
-}
-
-/**
- * 個別のダイスを停止させ、最終値を表示
- * @param {number} index - ダイススロットのインデックス
- * @param {number} finalValue - 確定した値
- */
-export function finalizeDieDisplay(index, finalValue) {
-    const $slot = document.querySelector(`.dice-slot[data-index="${index}"]`);
-    if ($slot) {
-        $slot.classList.remove('rolling');
-        // 最終値のHTMLをレンダリング
-        $slot.innerHTML = renderDiePips(finalValue, true); 
+    // 7. ロールアニメーションの開始/継続
+    if (data.phase === 'ROLLING' && !diceAnimationInterval) {
+        diceAnimationInterval = setInterval(() => {
+            // ロール中のダイススロットをランダムなpipsで更新
+            document.querySelectorAll('.dice-slot.rolling').forEach(slot => {
+                const randomValue = Math.floor(Math.random() * 9) + 1; // 1-9
+                // pipsのみを更新し、テキストはそのまま
+                // innerHTMLを更新する際に、既存の value-text を再利用する
+                const existingText = slot.querySelector('.value-text').outerHTML;
+                slot.innerHTML = renderDiePipsHTML(randomValue) + existingText; 
+            });
+        }, 100);
     }
 }
 
 /**
- * ターゲット選択時の処理
+ * ダイス/オペレーターのスロットがクリックされた時の処理
  */
-function selectCardToUse(handIndex, cardId, cardData, cardElement) {
-    // 既存の選択状態を解除
-    document.querySelectorAll('.card-item.selected').forEach(el => el.classList.remove('selected'));
-    document.querySelectorAll('.dice-slot, .operator-slot').forEach(el => el.classList.remove('selectable-target'));
-    
-    // 現在のカードを選択状態に
-    cardElement.classList.add('selected');
-    
-    currentSelectedCardData = { 
-        handIndex, 
-        cardId, 
-        targetType: cardData.target, 
-        cardElement 
-    };
-
-    // ターゲットが必要な場合、可能なスロットをハイライト
-    if (cardData.target === 'Die') {
-        document.querySelectorAll('.dice-slot').forEach(el => {
-            el.classList.add('selectable-target');
-        });
-    } else if (cardData.target === 'Operator') {
-        document.querySelectorAll('.operator-slot').forEach(el => {
-            el.classList.add('selectable-target');
-        });
-    } else if (cardData.target === 'None') {
-        // ターゲット不要なカードは即時使用を試みる
-        if (useCard(cardId, null, handIndex)) {
-            currentSelectedCardData = null;
-            updateDisplay(); 
-        } else {
-             // エラーメッセージなどを表示しても良い
-        }
-    }
-}
-
-/**
- * ダイス/演算子スロットクリック時の処理 (ターゲット選択)
- */
-function handleTargetSelection(event) {
+function handleSlotClick(slot) {
+    // ターゲットカードが選択されていない場合は何もしない
     if (!currentSelectedCardData) return;
 
-    const slot = event.currentTarget;
+    // CARD_USEフェーズのみでカード効果を適用可能
+    if (gameData.phase !== 'CARD_USE') return; 
+
+    // クリックされたスロットが、選択中のカードのターゲットタイプと一致するか確認
     const slotType = slot.dataset.slotType;
     const index = parseInt(slot.dataset.index);
 
@@ -293,8 +265,30 @@ function handleTargetSelection(event) {
         if (useCard(cardId, index, handIndex)) {
             // 成功した場合、カードとターゲットの選択状態を解除
             currentSelectedCardData = null;
+            cardElement.classList.remove('selected'); // 選択中のカードのハイライト解除
+
+            // ターゲットのハイライト解除 (成功時にハイライトを解除)
+            document.querySelectorAll('.dice-slot, .operator-slot, .group-paren').forEach(el => {
+                el.classList.remove('selected-target');
+            });
+            
             updateDisplay(); // 👈 必要に応じて追加
         }
+    }
+}
+
+
+/**
+ * ダイスを確定値で表示し、ロールアニメーションを停止する
+ * @param {number} dieIndex - 確定させるダイスのインデックス
+ * @param {number} finalValue - 確定値
+ */
+export function finalizeDieDisplay(dieIndex, finalValue) {
+    const dieSlot = document.querySelector(`.dice-slot[data-index="${dieIndex}"]`);
+    if (dieSlot) {
+        dieSlot.classList.remove('rolling');
+        // 修正: 新しい renderDiePipsHTML を使用し、テキストを付与
+        dieSlot.innerHTML = renderDiePipsHTML(finalValue) + `<span class="value-text">${finalValue}</span>`;
     }
 }
 
@@ -315,15 +309,4 @@ export function showGameEndOverlay(finalScore, highScore) {
 
     // オーバーレイを表示
     if ($gameEndOverlay) $gameEndOverlay.classList.remove('hidden');
-}
-
-// 他の画面切り替えヘルパー関数
-export function showTitleScreen() {
-    // 👈 ゲームオーバー画面を非表示にしてタイトル画面を表示
-    $gameEndOverlay.classList.add('hidden'); 
-    showScreen(document.getElementById('title-screen'));
-}
-
-export function showDeckSelectionScreen() {
-    showScreen(document.getElementById('deck-selection-screen'));
 }

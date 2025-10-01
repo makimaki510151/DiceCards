@@ -7,7 +7,8 @@ import {
     resetGame, finalizeRollAndCalculate, resetTurn
 } from './gameCore.js';
 import {
-    showTitleScreen as uiShowTitleScreen, showDeckSelectionScreen, updateDisplay
+    // 🚨 修正: showDeckSelectionScreen のインポートを削除。showTitleScreen も main.js で showScreen を使うため削除
+    updateDisplay
 } from './uiRenderer.js';
 
 
@@ -17,7 +18,7 @@ const $deckSelectionScreen = document.getElementById('deck-selection-screen');
 const $gameContainer = document.getElementById('game-container');
 // 👈 $gameoverScreen の取得は削除（代わりにuiRendererでオーバーレイを制御）
 
-// --- 画面切り替えヘルパー関数 ---
+// --- 画面切り替えヘルパー関数 ---\
 /** 画面全体を制御し、指定した画面を表示する */
 export function showScreen(screenElement) {
     // 👈 存在する要素のみを処理リストに残す
@@ -39,12 +40,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- タイトル画面 ---
     document.getElementById('start-deck-selection-button').addEventListener('click', () => {
-        showDeckSelectionScreen();
-        renderCardPool();
+        showScreen($deckSelectionScreen); 
+        renderCardPool(); // カード選択画面のプールを描画
     });
 
-    // --- デッキ選択画面 ---
-    document.getElementById('back-to-title-button-select').addEventListener('click', uiShowTitleScreen);
+    // --- デッキ選択画面 ---\
+    document.getElementById('back-to-title-button-select').addEventListener('click', () => showScreen($titleScreen));
 
     document.getElementById('confirm-deck-button').addEventListener('click', () => {
         finalizeDeck();
@@ -74,14 +75,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // タイトルに戻るボタン
     document.getElementById('quit-game-button').addEventListener('click', () => {
         if (confirm('ゲームを破棄してタイトルに戻りますか？')) {
-            uiShowTitleScreen();
+            showScreen($titleScreen); // 🚨 修正: showScreen を直接使用
         }
     });
 
-    // --- ゲーム終了オーバーレイ ---
+    // --- ゲーム終了オーバーレイ ---\
     // 👈 index.htmlの要素に合わせるため、idを 'restart-button' のままにしておく
     document.getElementById('restart-button').addEventListener('click', () => {
-        resetGame(); // ゲームをリセットし、オーバーレイを非表示にする
-        // showScreen($gameContainer) は不要、resetGame内で処理される
+        document.getElementById('game-end-overlay').classList.add('hidden');
+        resetGame();
     });
 });

@@ -1,10 +1,10 @@
 /* style.css */
 :root {
     --bg-color: #f5f5f5;
-    --primary-color: #4CAF50;
     /* 緑 */
-    --secondary-color: #FFC107;
+    --primary-color: #4CAF50;
     /* 黄 */
+    --secondary-color: #FFC107;
     --text-color: #333;
     --card-bg: #fff;
     --card-border: #ddd;
@@ -116,11 +116,31 @@ header {
 
 /* ---------------------------------------------------- */
 
+/* Q1対応: ダイススロット内の値テキスト */
+.dice-slot .value-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.5em;
+    /* pipsと区別しやすいサイズ */
+    font-weight: bold;
+    z-index: 2;
+    /* pipsより手前に */
+    color: var(--text-color);
+    user-select: none;
+}
+
+/* Q3対応: ダイススロット内の子要素のクリックを無効化し、親要素のdice-slotにイベントを伝播させる */
+.dice-slot > * {
+    pointer-events: none;
+}
+
 
 /* ダイスが振られている状態 */
 .dice-slot.rolling {
     background-color: var(--secondary-color);
-    animation: none;
+    /* animation: none; を削除 */
     color: var(--text-color);
 }
 
@@ -140,7 +160,20 @@ header {
     }
 }
 
-/* カードターゲットとして選択可能な状態 */
+/* Q1対応: ロール中はpipsを非表示またはアニメーションに任せる */
+.dice-slot.rolling .die-pips {
+    opacity: 0.2;
+    /* pipsを薄く表示（テキストを強調） */
+}
+
+.dice-slot.rolling .value-text {
+    /* ロール中はテキストを強調 */
+    color: #f00;
+    /* アニメーション中はテキストを強調 */
+    animation: pulse 0.5s infinite alternate;
+}
+
+/* Q2対応: カードターゲットとして選択可能な状態 */
 .dice-slot.selected-target,
 .operator-slot.selected-target {
     box-shadow: 0 0 10px 3px var(--secondary-color);
@@ -206,11 +239,13 @@ header {
 }
 
 .card-item.selected {
+    /* Q2対応: 選択されたカードのハイライトを強化 */
     border-color: #FF0000;
     box-shadow: 0 0 10px 5px #FF0000;
     transform: scale(1.05);
 }
 
+/* --- ダイス目（pips）のスタイル --- */
 .die-pips {
     width: 100%;
     height: 100%;
@@ -220,6 +255,8 @@ header {
     padding: 5px;
     /* ダイス内側の余白 */
     box-sizing: border-box;
+    position: relative;
+    z-index: 1;
 }
 
 .pip {
@@ -239,18 +276,13 @@ header {
     grid-area: 2 / 2 / 3 / 3;
 }
 
-/* 中央 */
-
 .die-value-2 .pip:nth-child(1) {
     grid-area: 1 / 1 / 2 / 2;
 }
 
-/* Top Left */
 .die-value-2 .pip:nth-child(2) {
     grid-area: 3 / 3 / 4 / 4;
 }
-
-/* Bottom Right */
 
 .die-value-3 .pip:nth-child(1) {
     grid-area: 1 / 1 / 2 / 2;
@@ -292,7 +324,6 @@ header {
     grid-area: 2 / 2 / 3 / 3;
 }
 
-/* 中央 */
 .die-value-5 .pip:nth-child(4) {
     grid-area: 3 / 1 / 4 / 2;
 }
@@ -325,21 +356,6 @@ header {
     grid-area: 3 / 3 / 4 / 4;
 }
 
-/* 0, 7, 8, 9の特殊値 */
-.die-value-0 span {
-    /* 0の表示 */
-    font-size: 2em;
-    font-weight: bold;
-    grid-area: 1 / 1 / 4 / 4;
-    width: auto;
-    height: auto;
-    background: none;
-    line-height: 1;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
 .die-value-7 .pip:nth-child(1) {
     grid-area: 1 / 1 / 2 / 2;
 }
@@ -349,30 +365,26 @@ header {
 }
 
 .die-value-7 .pip:nth-child(3) {
-    grid-area: 2 / 2 / 3 / 3;
-}
-
-/* 中央 */
-.die-value-7 .pip:nth-child(4) {
     grid-area: 3 / 1 / 4 / 2;
 }
 
-.die-value-7 .pip:nth-child(5) {
+.die-value-7 .pip:nth-child(4) {
     grid-area: 3 / 3 / 4 / 4;
 }
 
+.die-value-7 .pip:nth-child(5) {
+    grid-area: 1 / 2 / 2 / 3;
+}
+
 .die-value-7 .pip:nth-child(6) {
-    grid-area: 2 / 1 / 3 / 2;
+    grid-area: 3 / 2 / 4 / 3;
 }
 
-/* 中段左 */
 .die-value-7 .pip:nth-child(7) {
-    grid-area: 2 / 3 / 3 / 4;
+    grid-area: 2 / 2 / 3 / 3;
+    /* 中央に追加 */
 }
 
-/* 中段右 */
-
-/* 8 (縦に4つ、横に4つ、中央なしのパターン。7は中央1つを残す) */
 .die-value-8 .pip:nth-child(1) {
     grid-area: 1 / 1 / 2 / 2;
 }
@@ -411,45 +423,17 @@ header {
     /* 全てデフォルトで配置 */
 }
 
-/* ロール中のスタイルをpipsに対応させる */
-.dice-slot.rolling {
-    /* アラビア数字を仮で表示する際のスタイル調整 */
-    font-size: 1.8em;
-    line-height: 1;
-    display: block;
-    /* pips表示のためflexを解除 */
-    /* `uiRenderer.js`でtextContentを設定しないので、CSSアニメーションに頼る */
+/* ロール中のスタイルをpipsに対応 */
+.dice-slot.rolling .die-pips {
+    animation: rolling-pips 0.1s infinite;
 }
 
-/* --- ゲーム終了オーバーレイのスタイル (NEW) --- */
-#game-end-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.7);
-    /* 半透明の黒 */
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 100;
-}
+@keyframes rolling-pips {
+    0% {
+        transform: rotate(0deg);
+    }
 
-.overlay-content {
-    background-color: var(--card-bg);
-    padding: 40px;
-    border-radius: 10px;
-    text-align: center;
-    box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
-    min-width: 300px;
-}
-
-.overlay-content h2 {
-    color: #FF0000;
-}
-
-.overlay-content h3 {
-    font-size: 2.5em;
-    margin: 10px 0;
+    100% {
+        transform: rotate(360deg);
+    }
 }
