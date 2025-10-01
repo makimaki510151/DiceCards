@@ -1,7 +1,7 @@
 // uiRenderer.js (画面描画とUIイベント処理)
 
 import { gameData, useCard } from './gameCore.js';
-import { getCardData } from './cards.js';
+import { getCardData, renderCardHTML } from './cards.js';
 import { getGameState } from './deckManager.js';
 import { showScreen } from './main.js';
 
@@ -15,7 +15,7 @@ const $finalScore = document.getElementById('final-score');
 const $finalHighScore = document.getElementById('final-high-score');
 
 let currentSelectedCardData = null; // { handIndex: number, cardId: string, targetType: string, cardElement: Element }
-
+let diceAnimationInterval = null;
 
 // --- 描画関数 ---
 
@@ -32,21 +32,21 @@ export function updateDisplay() {
  */
 export function renderHand(deck) {
     $handArea.innerHTML = '';
-    
+
     deck.forEach((cardEntry, index) => {
         const card = getCardData(cardEntry.id);
         const cardElement = document.createElement('div');
         cardElement.innerHTML = renderCardHTML(card, index, 'hand');
-        
+
         const $cardItem = cardElement.firstElementChild;
-        
+
         if (cardEntry.used) {
             $cardItem.classList.add('used');
         } else {
             // 未使用のカードにクリックイベントを追加
             $cardItem.addEventListener('click', () => selectCardToUse(index, cardEntry.id, card, $cardItem));
         }
-        
+
         $handArea.appendChild($cardItem);
     });
 }
@@ -58,7 +58,12 @@ export function renderHand(deck) {
  */
 export function renderDiceFormula(data, finalized = false) {
     $diceFormulaArea.innerHTML = '';
-    
+
+    if (diceAnimationInterval) {
+        clearInterval(diceAnimationInterval);
+        diceAnimationInterval = null;
+    }
+
     // ターゲットのハイライトを解除
     document.querySelectorAll('.dice-slot, .operator-slot').forEach(el => {
         el.classList.remove('selected-target');
@@ -70,16 +75,16 @@ export function renderDiceFormula(data, finalized = false) {
         $diceSlot.classList.add('dice-slot');
         $diceSlot.dataset.slotType = 'die';
         $diceSlot.dataset.index = i;
-        
+
         if (finalized) {
             $diceSlot.textContent = data.dice[i].finalValue; // 最終値
             $diceSlot.classList.remove('rolling');
         } else {
-            $diceSlot.textContent = '?'; // 確定前は「？」
+            $diceSlot.textContent = Math.floor(Math.random() * 10);
             $diceSlot.classList.add('rolling');
             $diceSlot.addEventListener('click', handleTargetSelection);
         }
-        
+
         $diceFormulaArea.appendChild($diceSlot);
 
         // 2. オペレータースロット (O1, O2, ...)
@@ -89,15 +94,25 @@ export function renderDiceFormula(data, finalized = false) {
             $operatorSlot.dataset.slotType = 'operator';
             $operatorSlot.dataset.index = i;
             $operatorSlot.textContent = data.operators[i].op;
-            
+
             if (!finalized) {
                 $operatorSlot.addEventListener('click', handleTargetSelection);
             }
-            
+
             $diceFormulaArea.appendChild($operatorSlot);
         }
     }
-    
+
+    // 🌟 finalized=falseの場合にのみ、ダイス目をランダムに更新するアニメーションを開始
+    if (!finalized) {
+        diceAnimationInterval = setInterval(() => {
+            document.querySelectorAll('.dice-slot.rolling').forEach(el => {
+                // 0から9のランダムな数字に更新
+                el.textContent = Math.floor(Math.random() * 10);
+            });
+        }, 100); // 100msごとに更新
+    }
+
     // 確定ロール後に、最終的な計算式と結果を表示
     if (finalized) {
         const resultSpan = document.createElement('span');
@@ -119,12 +134,12 @@ function selectCardToUse(handIndex, cardId, cardData, $cardElement) {
     document.querySelectorAll('.card-item:not(.used)').forEach(el => {
         el.classList.remove('selected');
     });
-    
+
     // 新しいカードを選択状態にする
     $cardElement.classList.add('selected');
-    
+
     currentSelectedCardData = { handIndex, cardId, targetType: cardData.target, cardElement: $cardElement };
-    
+
     // ターゲットが 'None' (全体効果) の場合は即時適用
     if (cardData.target === 'None') {
         if (useCard(cardId, null, handIndex)) {
@@ -156,16 +171,16 @@ function highlightTargets(targetType) {
  * ダイス/オペレーターのクリックハンドラ
  */
 function handleTargetSelection(e) {
-    if (!currentSelectedCardData) return; 
+    if (!currentSelectedCardData) return;
 
     const $target = e.currentTarget;
     const slotType = $target.dataset.slotType;
     const index = parseInt($target.dataset.index);
-    
+
     // 選択されたカードが要求するターゲットタイプと一致するか確認
     if (currentSelectedCardData.targetType.toLowerCase() === slotType) {
         const { cardId, handIndex, cardElement } = currentSelectedCardData;
-        
+
         // カード使用ロジックを実行
         if (useCard(cardId, index, handIndex)) {
             // 成功した場合、カードとターゲットの選択状態を解除
@@ -174,7 +189,7 @@ function handleTargetSelection(e) {
                 el.classList.remove('selected-target');
             });
             currentSelectedCardData = null;
-            
+
             // 使用済みカードの再レンダリングは不要。useCard内の処理でusedクラスが適用される。
         }
     }
@@ -187,7 +202,7 @@ function handleTargetSelection(e) {
 export function showGameOverScreen(finalScore, highScore) {
     $finalScore.textContent = finalScore;
     $finalHighScore.textContent = highScore;
-    
+
     showScreen($gameoverScreen);
 }
 

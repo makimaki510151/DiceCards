@@ -2,7 +2,7 @@
 
 import { getGameState, saveHighScore } from './deckManager.js';
 import { getCardData } from './cards.js';
-import { updateDisplay, renderDiceFormula, showGameOverScreen } from './uiRenderer.js';
+import { updateDisplay, renderDiceFormula, showGameOverScreen, renderHand } from './uiRenderer.js';
 
 // --- ゲーム状態の定義 ---
 const NUM_DICE = 5;
@@ -14,7 +14,7 @@ export let gameData = {
     // operators: { op: '+', opModifiers: [] }
     operators: [],
     // usedCardsLog: { cardId: 'id', targetType: 'Die'/'Operator'/'None', targetIndex: 0-4, handIndex: 0-4 }
-    usedCardsLog: [], 
+    usedCardsLog: [],
     phase: 'CARD_USE', // 'CARD_USE', 'ROLLING', 'RESULT'
     currentScore: 0,
 };
@@ -30,30 +30,31 @@ export function resetGame() {
     gameData.usedCardsLog = [];
     gameData.phase = 'CARD_USE';
     gameData.currentScore = 0;
-    
+
     // ダイスの初期化
     for (let i = 0; i < NUM_DICE; i++) {
         gameData.dice.push({
-            rolledValue: 0, 
-            valueModifiers: [], 
+            rolledValue: 0,
+            valueModifiers: [],
             finalValue: 0
         });
-        
+
         // オペレーターの初期化
         if (i < NUM_DICE - 1) {
             gameData.operators.push({
                 op: '+',
-                opModifiers: [], 
+                opModifiers: [],
             });
         }
     }
-    
+
     // デッキマネージャーから手札を再描画するため、usedフラグをリセット
     const gameState = getGameState();
     gameState.currentDeck.forEach(c => c.used = false);
-    
+
     renderDiceFormula(gameData);
     updateDisplay();
+    renderHand(gameState.currentDeck);
 }
 
 
@@ -78,7 +79,7 @@ export function useCard(cardId, targetIndex, handIndex) {
         targetIndex: targetIndex
     };
     gameData.usedCardsLog.push(usedCard);
-    
+
     // deckManagerの状態も更新
     const gameState = getGameState();
     gameState.currentDeck[handIndex].used = true;
@@ -90,7 +91,7 @@ export function useCard(cardId, targetIndex, handIndex) {
     const allUsed = gameState.currentDeck.every(c => c.used);
     document.getElementById('roll-dice-button').disabled = !allUsed;
     document.getElementById('reset-turn-button').disabled = false;
-    
+
     return true;
 }
 
@@ -99,7 +100,7 @@ export function useCard(cardId, targetIndex, handIndex) {
  */
 function applyLoggedCardEffects(usedCard) {
     const card = getCardData(usedCard.cardId);
-    
+
     if (card.type === 'Value') {
         if (card.target === 'Die') {
             gameData.dice[usedCard.targetIndex].valueModifiers.push(card.effect);
@@ -125,20 +126,20 @@ export async function finalizeRollAndCalculate() {
     document.getElementById('game-phase').textContent = 'ダイスロール中...';
     document.getElementById('roll-dice-button').disabled = true;
     document.getElementById('reset-turn-button').disabled = true;
-    
+
     // 2. ダイスロール (0-9)
     gameData.dice.forEach(die => {
         die.rolledValue = Math.floor(Math.random() * 10); // 0から9
     });
 
     // 3. UIのローリングアニメーション表示を停止
-    const rollDuration = 1000; 
+    const rollDuration = 1000;
     renderDiceFormula(gameData, true); // finalized=trueで確定値表示
     await new Promise(resolve => setTimeout(resolve, rollDuration));
-    
+
     // 4. ダイス値の最終確定 (Valueカードの効果適用)
     finalizeDiceValues();
-    
+
     // 5. スワップ効果の適用 (Formulaカードの効果適用)
     applyFormulaModifiers();
 
@@ -149,7 +150,7 @@ export async function finalizeRollAndCalculate() {
     gameData.phase = 'RESULT';
     document.getElementById('game-phase').textContent = '結果確定！';
     updateDisplay();
-    
+
     const gameState = getGameState();
     saveHighScore(gameData.currentScore);
 
@@ -163,7 +164,7 @@ export async function finalizeRollAndCalculate() {
 function finalizeDiceValues() {
     gameData.dice.forEach(die => {
         let value = die.rolledValue;
-        
+
         die.valueModifiers.forEach(mod => {
             if (mod.type === 'set') {
                 value = mod.value; // 9固定
@@ -171,7 +172,7 @@ function finalizeDiceValues() {
                 value += mod.value; // +3, +1
             }
         });
-        
+
         // 最大値9、最小値0を超えないように制限
         die.finalValue = Math.min(Math.max(0, value), MAX_DIE_VALUE);
     });
@@ -186,7 +187,7 @@ function applyFormulaModifiers() {
         if (opEntry.opModifiers.some(mod => mod.type === 'swap')) {
             const die1Index = opIndex;
             const die2Index = opIndex + 1;
-            
+
             // 最終値を入れ替える
             const tempValue = gameData.dice[die1Index].finalValue;
             gameData.dice[die1Index].finalValue = gameData.dice[die2Index].finalValue;
@@ -201,8 +202,8 @@ function applyFormulaModifiers() {
  * 🌟 演算子優先順位（乗算 > 加算）で計算する
  */
 function calculateScore() {
-    const terms = []; 
-    const operators = []; 
+    const terms = [];
+    const operators = [];
 
     gameData.dice.forEach(die => terms.push(die.finalValue));
     gameData.operators.forEach(op => operators.push(op.op));
@@ -210,22 +211,22 @@ function calculateScore() {
     // 1. 乗算の実行 (優先順位の高い '*' を先に処理)
     let tempTerms = [...terms];
     let tempOps = [...operators];
-    
+
     // 後ろから見ていくことで、配列操作時のインデックスずれを防ぐ
     for (let i = tempOps.length - 1; i >= 0; i--) {
         if (tempOps[i] === 'x') {
             const result = tempTerms[i] * tempTerms[i + 1];
-            
+
             tempTerms.splice(i + 1, 1);
             tempTerms[i] = result;
-            
+
             tempOps.splice(i, 1);
         }
     }
-    
+
     // 2. 加算の実行
     let finalScore = tempTerms[0] !== undefined ? tempTerms[0] : 0;
-    
+
     for (let i = 0; i < tempOps.length; i++) {
         // この時点で残っている演算子は全て '+'
         finalScore += tempTerms[i + 1];

@@ -3,11 +3,11 @@
 import {
     getGameState, renderCardPool, finalizeDeck
 } from './deckManager.js';
-import { 
+import {
     resetGame, finalizeRollAndCalculate, useCard
 } from './gameCore.js';
-import { 
-    showTitleScreen as uiShowTitleScreen, showDeckSelectionScreen, updateDisplay
+import {
+    showTitleScreen as uiShowTitleScreen, showDeckSelectionScreen, updateDisplay, renderHand // 🌟 renderHandを追加
 } from './uiRenderer.js';
 
 
@@ -29,21 +29,21 @@ export function showScreen(screenElement) {
 
 // --- イベントリスナーの設定 ---
 document.addEventListener('DOMContentLoaded', () => {
-    
+
     const gameState = getGameState();
     showScreen($titleScreen);
     updateDisplay(); // ハイスコアをロードして表示
-    
+
     // --- タイトル画面 ---
     document.getElementById('start-deck-selection-button').addEventListener('click', () => {
         showDeckSelectionScreen();
         gameState.selectedCards = []; // 選択デッキをリセット
         renderCardPool();
     });
-    
+
     // --- デッキ選択画面 ---
     document.getElementById('back-to-title-button-select').addEventListener('click', uiShowTitleScreen);
-    
+
     document.getElementById('confirm-deck-button').addEventListener('click', () => {
         finalizeDeck();
         resetGame(); // gameCoreの初期化とUI描画
@@ -54,17 +54,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // --- ゲーム画面 ---
-    
+
     // ダイスを振るボタン
     document.getElementById('roll-dice-button').addEventListener('click', finalizeRollAndCalculate);
-    
+
     // カード使用リセットボタン
     document.getElementById('reset-turn-button').addEventListener('click', () => {
-        useCard();
-        // UI側の手札再描画を呼び出す
         const gameState = getGameState();
-        const { renderHand } = require('./uiRenderer.js'); // 循環参照回避のため実行時にインポート
-        renderHand(gameState.currentDeck);
+        gameState.currentDeck.forEach(c => c.used = false);
+
+        renderHand(gameState.currentDeck); // 🌟 renderHandを直接呼び出し
+        document.getElementById('roll-dice-button').disabled = true;
+        document.getElementById('reset-turn-button').disabled = true;
     });
 
     // タイトルに戻るボタン
