@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="ja">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ダイス＆カード戦略ゲーム</title>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
     <div id="title-screen" class="screen">
@@ -18,11 +20,11 @@
         <h2>デッキ構築 (5枚)</h2>
         <p>カードプールから**5枚**のカードを選んでください（重複選択可）。</p>
         <div id="card-pool">
-            </div>
+        </div>
         <div id="selected-deck-area">
             <h3>選択中のカード (<span id="selected-count">0</span>/5)</h3>
             <div id="selected-deck-list">
-                </div>
+            </div>
         </div>
         <button id="confirm-deck-button" disabled>このデッキで確定</button>
         <button id="back-to-title-button-select">タイトルに戻る</button>
@@ -43,12 +45,12 @@
             </div>
 
             <div id="dice-formula-area">
-                </div>
+            </div>
 
             <div id="card-use-area">
                 <h2>手札 (クリックで選択)</h2>
                 <div id="hand-area">
-                    </div>
+                </div>
             </div>
 
             <div id="action-buttons">
@@ -66,5 +68,10 @@
     </div>
 
     <script type="module" src="main.js"></script>
+    <script type="module" src="cards.js"></script>
+    <script type="module" src="deckManager.js"></script>
+    <script type="module" src="gameCore.js"></script>
+    <script type="module" src="uiRenderer.js"></script>
 </body>
+
 </html>

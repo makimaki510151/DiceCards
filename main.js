@@ -4,7 +4,7 @@ import {
     getGameState, renderCardPool, finalizeDeck
 } from './deckManager.js';
 import { 
-    resetGame, finalizeRollAndCalculate, resetCardUsage
+    resetGame, finalizeRollAndCalculate, useCard
 } from './gameCore.js';
 import { 
     showTitleScreen as uiShowTitleScreen, showDeckSelectionScreen, updateDisplay
@@ -60,7 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // カード使用リセットボタン
     document.getElementById('reset-turn-button').addEventListener('click', () => {
-        resetCardUsage();
+        useCard();
         // UI側の手札再描画を呼び出す
         const gameState = getGameState();
         const { renderHand } = require('./uiRenderer.js'); // 循環参照回避のため実行時にインポート
