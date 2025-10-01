@@ -2,7 +2,7 @@
 
 import { getGameState, saveHighScore } from './deckManager.js';
 import { getCardData } from './cards.js';
-import { updateDisplay, renderDiceFormula, showGameOverScreen, renderHand } from './uiRenderer.js';
+import { updateDisplay, renderDiceFormula, showGameOverScreen, renderHand, finalizeDieDisplay } from './uiRenderer.js'; // 👈 finalizeDieDisplay を追加
 
 // --- ゲーム状態の定義 ---
 const NUM_DICE = 5;
@@ -132,21 +132,28 @@ export async function finalizeRollAndCalculate() {
         die.rolledValue = Math.floor(Math.random() * 10); // 0から9
     });
 
-    // 3. UIのローリングアニメーション表示を停止
-    const rollDuration = 1000;
-    renderDiceFormula(gameData, true); // finalized=trueで確定値表示
-    await new Promise(resolve => setTimeout(resolve, rollDuration));
+    // 3. UIのローリングアニメーション表示を開始 (renderDiceFormulaでROLLINGフェーズのアニメーションを開始)
+    renderDiceFormula(gameData, false); // finalized=falseでローリングアニメーション開始
 
     // 4. ダイス値の最終確定 (Valueカードの効果適用)
     finalizeDiceValues();
 
-    // 5. スワップ効果の適用 (Formulaカードの効果適用)
+    // 5. (NEW) ダイスを左から順番に停止させる
+    const stopDuration = 500; // ダイス1つあたりの停止時間
+    for (let i = 0; i < gameData.dice.length; i++) {
+        await new Promise(resolve => setTimeout(resolve, stopDuration));
+
+        // 停止アニメーションの表示（`uiRenderer.js`の新しい関数を呼び出し）
+        finalizeDieDisplay(i, gameData.dice[i].finalValue);
+    }
+
+    // 6. スワップ効果の適用 (Formulaカードの効果適用) - 最終値が確定した後に適用
     applyFormulaModifiers();
 
-    // 6. スコアの計算
+    // 7. スコアの計算
     calculateScore();
 
-    // 7. ゲーム終了処理とUI更新
+    // 8. ゲーム終了処理とUI更新
     gameData.phase = 'RESULT';
     document.getElementById('game-phase').textContent = '結果確定！';
     updateDisplay();
@@ -154,8 +161,22 @@ export async function finalizeRollAndCalculate() {
     const gameState = getGameState();
     saveHighScore(gameData.currentScore);
 
-    // 8. ゲーム終了画面表示
+    // 9. ゲーム終了画面表示
     showGameOverScreen(gameData.currentScore, gameState.highScore);
+
+    // (OLD: 削除)
+    // const rollDuration = 1000;
+    // renderDiceFormula(gameData, true); // finalized=trueで確定値表示
+    // await new Promise(resolve => setTimeout(resolve, rollDuration));
+    // finalizeDiceValues();
+    // applyFormulaModifiers();
+    // calculateScore();
+    // gameData.phase = 'RESULT';
+    // document.getElementById('game-phase').textContent = '結果確定！';
+    // updateDisplay();
+    // const gameState = getGameState();
+    // saveHighScore(gameData.currentScore);
+    // showGameOverScreen(gameData.currentScore, gameState.highScore);
 }
 
 /**

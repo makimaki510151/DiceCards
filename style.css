@@ -78,13 +78,17 @@ header {
 .dice-slot {
     background-color: var(--die-bg);
     border: 2px solid #aaa;
-    width: 40px;
-    height: 40px;
+    width: 60px;
+    height: 60px;
     display: flex;
     justify-content: center;
     align-items: center;
     color: var(--text-color);
     font-size: 1.8em;
+    padding: 0;
+    /* paddingを解除してpipsの領域を確保 */
+    overflow: hidden;
+    /* pipsがはみ出さないように */
 }
 
 /* ダイスが振られている状態 */
@@ -179,4 +183,215 @@ header {
     border-color: #FF0000;
     box-shadow: 0 0 10px 5px #FF0000;
     transform: scale(1.05);
+}
+
+.die-pips {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    padding: 5px;
+    /* ダイス内側の余白 */
+    box-sizing: border-box;
+}
+
+.pip {
+    display: block;
+    background-color: var(--text-color);
+    width: 80%;
+    /* 点のサイズ調整 */
+    height: 80%;
+    border-radius: 50%;
+    justify-self: center;
+    align-self: center;
+}
+
+/* 値に応じて特定の場所の点だけを表示（9までの標準的なダイス配置） */
+/* 9マスグリッドの対応 */
+.die-value-1 .pip:nth-child(1) {
+    grid-area: 2 / 2 / 3 / 3;
+}
+
+/* 中央 */
+
+.die-value-2 .pip:nth-child(1) {
+    grid-area: 1 / 1 / 2 / 2;
+}
+
+/* Top Left */
+.die-value-2 .pip:nth-child(2) {
+    grid-area: 3 / 3 / 4 / 4;
+}
+
+/* Bottom Right */
+
+.die-value-3 .pip:nth-child(1) {
+    grid-area: 1 / 1 / 2 / 2;
+}
+
+.die-value-3 .pip:nth-child(2) {
+    grid-area: 2 / 2 / 3 / 3;
+}
+
+.die-value-3 .pip:nth-child(3) {
+    grid-area: 3 / 3 / 4 / 4;
+}
+
+.die-value-4 .pip:nth-child(1) {
+    grid-area: 1 / 1 / 2 / 2;
+}
+
+.die-value-4 .pip:nth-child(2) {
+    grid-area: 1 / 3 / 2 / 4;
+}
+
+.die-value-4 .pip:nth-child(3) {
+    grid-area: 3 / 1 / 4 / 2;
+}
+
+.die-value-4 .pip:nth-child(4) {
+    grid-area: 3 / 3 / 4 / 4;
+}
+
+.die-value-5 .pip:nth-child(1) {
+    grid-area: 1 / 1 / 2 / 2;
+}
+
+.die-value-5 .pip:nth-child(2) {
+    grid-area: 1 / 3 / 2 / 4;
+}
+
+.die-value-5 .pip:nth-child(3) {
+    grid-area: 2 / 2 / 3 / 3;
+}
+
+/* 中央 */
+.die-value-5 .pip:nth-child(4) {
+    grid-area: 3 / 1 / 4 / 2;
+}
+
+.die-value-5 .pip:nth-child(5) {
+    grid-area: 3 / 3 / 4 / 4;
+}
+
+.die-value-6 .pip:nth-child(1) {
+    grid-area: 1 / 1 / 2 / 2;
+}
+
+.die-value-6 .pip:nth-child(2) {
+    grid-area: 1 / 3 / 2 / 4;
+}
+
+.die-value-6 .pip:nth-child(3) {
+    grid-area: 2 / 1 / 3 / 2;
+}
+
+.die-value-6 .pip:nth-child(4) {
+    grid-area: 2 / 3 / 3 / 4;
+}
+
+.die-value-6 .pip:nth-child(5) {
+    grid-area: 3 / 1 / 4 / 2;
+}
+
+.die-value-6 .pip:nth-child(6) {
+    grid-area: 3 / 3 / 4 / 4;
+}
+
+/* 0, 7, 8, 9の特殊値 */
+.die-value-0 span {
+    /* 0の表示 */
+    font-size: 2em;
+    font-weight: bold;
+    grid-area: 1 / 1 / 4 / 4;
+    width: auto;
+    height: auto;
+    background: none;
+    line-height: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.die-value-7 .pip:nth-child(1) {
+    grid-area: 1 / 1 / 2 / 2;
+}
+
+.die-value-7 .pip:nth-child(2) {
+    grid-area: 1 / 3 / 2 / 4;
+}
+
+.die-value-7 .pip:nth-child(3) {
+    grid-area: 2 / 2 / 3 / 3;
+}
+
+/* 中央 */
+.die-value-7 .pip:nth-child(4) {
+    grid-area: 3 / 1 / 4 / 2;
+}
+
+.die-value-7 .pip:nth-child(5) {
+    grid-area: 3 / 3 / 4 / 4;
+}
+
+.die-value-7 .pip:nth-child(6) {
+    grid-area: 2 / 1 / 3 / 2;
+}
+
+/* 中段左 */
+.die-value-7 .pip:nth-child(7) {
+    grid-area: 2 / 3 / 3 / 4;
+}
+
+/* 中段右 */
+
+/* 8 (縦に4つ、横に4つ、中央なしのパターン。7は中央1つを残す) */
+.die-value-8 .pip:nth-child(1) {
+    grid-area: 1 / 1 / 2 / 2;
+}
+
+.die-value-8 .pip:nth-child(2) {
+    grid-area: 1 / 3 / 2 / 4;
+}
+
+.die-value-8 .pip:nth-child(3) {
+    grid-area: 3 / 1 / 4 / 2;
+}
+
+.die-value-8 .pip:nth-child(4) {
+    grid-area: 3 / 3 / 4 / 4;
+}
+
+.die-value-8 .pip:nth-child(5) {
+    grid-area: 1 / 2 / 2 / 3;
+}
+
+.die-value-8 .pip:nth-child(6) {
+    grid-area: 3 / 2 / 4 / 3;
+}
+
+.die-value-8 .pip:nth-child(7) {
+    grid-area: 2 / 1 / 3 / 2;
+}
+
+.die-value-8 .pip:nth-child(8) {
+    grid-area: 2 / 3 / 3 / 4;
+}
+
+/* 9 (3x3全て) */
+.die-value-9 .pip {
+    grid-area: auto;
+    /* 全てデフォルトで配置 */
+}
+
+/* ロール中のスタイルをpipsに対応させる */
+.dice-slot.rolling {
+    /* アラビア数字を仮で表示する際のスタイル調整 */
+    font-size: 1.8em;
+    line-height: 1;
+    display: flex;
+    /* `uiRenderer.js`でtextContentを設定する際に中央に配置するため */
+    justify-content: center;
+    align-items: center;
 }
