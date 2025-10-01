@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ダイス＆カード戦略ゲーム</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="title-screen" class="screen">
+        <h1>ダイス＆カード戦略ゲーム</h1>
+        <p>カードを5枚選び、ダイスを振る前に効果を適用し、最高得点を目指せ！</p>
+        <button id="start-deck-selection-button">ゲーム開始</button>
+    </div>
+
+    <div id="deck-selection-screen" class="screen hidden">
+        <h2>デッキ構築 (5枚)</h2>
+        <p>カードプールから**5枚**のカードを選んでください（重複選択可）。</p>
+        <div id="card-pool">
+            </div>
+        <div id="selected-deck-area">
+            <h3>選択中のカード (<span id="selected-count">0</span>/5)</h3>
+            <div id="selected-deck-list">
+                </div>
+        </div>
+        <button id="confirm-deck-button" disabled>このデッキで確定</button>
+        <button id="back-to-title-button-select">タイトルに戻る</button>
+    </div>
+
+    <div id="game-container" class="screen hidden">
+        <header>
+            <div id="score-area">
+                <p>現在の得点: <span id="current-score">0</span></p>
+                <p>自己最高得点: <span id="high-score">0</span></p>
+            </div>
+            <button id="quit-game-button">タイトルに戻る</button>
+        </header>
+
+        <main>
+            <div id="game-status">
+                <p>フェーズ: <span id="game-phase">カード使用</span></p>
+            </div>
+
+            <div id="dice-formula-area">
+                </div>
+
+            <div id="card-use-area">
+                <h2>手札 (クリックで選択)</h2>
+                <div id="hand-area">
+                    </div>
+            </div>
+
+            <div id="action-buttons">
+                <button id="roll-dice-button" disabled>ダイスを振る (効果確定)</button>
+                <button id="reset-turn-button" disabled>カード使用をリセット</button>
+            </div>
+        </main>
+    </div>
+
+    <div id="gameover-screen" class="screen hidden">
+        <h2>ゲーム終了！</h2>
+        <p>最終得点: <span id="final-score"></span></p>
+        <p>最高得点: <span id="final-high-score"></span></p>
+        <button id="restart-button">もう一度遊ぶ</button>
+    </div>
+
+    <script type="module" src="main.js"></script>
+</body>
+</html>
