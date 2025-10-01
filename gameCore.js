@@ -2,7 +2,8 @@
 
 import { getGameState, saveHighScore } from './deckManager.js';
 import { getCardData } from './cards.js';
-import { updateDisplay, renderDiceFormula, showGameOverScreen, renderHand, finalizeDieDisplay } from './uiRenderer.js'; // 👈 finalizeDieDisplay を追加
+// 👈 showGameOverScreen を削除し、UI操作関数を調整
+import { updateDisplay, renderDiceFormula, renderHand, finalizeDieDisplay, showGameEndOverlay } from './uiRenderer.js'; 
 
 // --- ゲーム状態の定義 ---
 const NUM_DICE = 5;
@@ -28,7 +29,7 @@ export function resetGame() {
     gameData.dice = [];
     gameData.operators = [];
     gameData.usedCardsLog = [];
-    gameData.phase = 'CARD_USE';
+    gameData.phase = 'CARD_USE'; // 👈 'CARD_USE' フェーズで開始
     gameData.currentScore = 0;
 
     // ダイスの初期化
@@ -52,9 +53,13 @@ export function resetGame() {
     const gameState = getGameState();
     gameState.currentDeck.forEach(c => c.used = false);
 
+    // 👈 CARD_USEフェーズでもダイス表示を更新。これによりローリングアニメーションが開始される (uiRenderer側で修正)
     renderDiceFormula(gameData);
     updateDisplay();
     renderHand(gameState.currentDeck);
+
+    // ゲームオーバーオーバーレイを非表示に
+    document.getElementById('game-end-overlay').classList.add('hidden');
 }
 
 
@@ -133,7 +138,8 @@ export async function finalizeRollAndCalculate() {
     });
 
     // 3. UIのローリングアニメーション表示を開始 (renderDiceFormulaでROLLINGフェーズのアニメーションを開始)
-    renderDiceFormula(gameData, false); // finalized=falseでローリングアニメーション開始
+    // 👈 この時点ではまだアニメーション中
+    renderDiceFormula(gameData, false); 
 
     // 4. ダイス値の最終確定 (Valueカードの効果適用)
     finalizeDiceValues();
@@ -144,8 +150,16 @@ export async function finalizeRollAndCalculate() {
         await new Promise(resolve => setTimeout(resolve, stopDuration));
 
         // 停止アニメーションの表示（`uiRenderer.js`の新しい関数を呼び出し）
+        // 👈 この時点で、各ダイスが確定値で表示される
         finalizeDieDisplay(i, gameData.dice[i].finalValue);
     }
+    
+    // 👈 全てのダイスが停止したので、アニメーションを完全に停止
+    // uiRenderer.js の diceAnimationInterval は finalizeDieDisplay の呼び出しで停止しないため、
+    // renderDiceFormula を再度呼び出してクリアする。
+    // finalizeDieDisplay は一つ一つのダイスを更新するが、全体アニメーションを止めるのはここ
+    renderDiceFormula(gameData, true);
+
 
     // 6. スワップ効果の適用 (Formulaカードの効果適用) - 最終値が確定した後に適用
     applyFormulaModifiers();
@@ -161,22 +175,9 @@ export async function finalizeRollAndCalculate() {
     const gameState = getGameState();
     saveHighScore(gameData.currentScore);
 
-    // 9. ゲーム終了画面表示
-    showGameOverScreen(gameData.currentScore, gameState.highScore);
-
-    // (OLD: 削除)
-    // const rollDuration = 1000;
-    // renderDiceFormula(gameData, true); // finalized=trueで確定値表示
-    // await new Promise(resolve => setTimeout(resolve, rollDuration));
-    // finalizeDiceValues();
-    // applyFormulaModifiers();
-    // calculateScore();
-    // gameData.phase = 'RESULT';
-    // document.getElementById('game-phase').textContent = '結果確定！';
-    // updateDisplay();
-    // const gameState = getGameState();
-    // saveHighScore(gameData.currentScore);
-    // showGameOverScreen(gameData.currentScore, gameState.highScore);
+    // 9. ゲーム終了画面表示 (ゲーム画面上にオーバーレイ表示する関数を呼び出す)
+    // 👈 画面遷移せず、スコアをはっきり見える状態で表示
+    showGameEndOverlay(gameData.currentScore, gameState.highScore);
 }
 
 /**

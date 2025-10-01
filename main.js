@@ -7,7 +7,7 @@ import {
     resetGame, finalizeRollAndCalculate, useCard
 } from './gameCore.js';
 import {
-    showTitleScreen as uiShowTitleScreen, showDeckSelectionScreen, updateDisplay, renderHand // 🌟 renderHandを追加
+    showTitleScreen as uiShowTitleScreen, showDeckSelectionScreen, updateDisplay, renderHand 
 } from './uiRenderer.js';
 
 
@@ -15,13 +15,16 @@ import {
 const $titleScreen = document.getElementById('title-screen');
 const $deckSelectionScreen = document.getElementById('deck-selection-screen');
 const $gameContainer = document.getElementById('game-container');
-const $gameoverScreen = document.getElementById('gameover-screen');
+// 👈 $gameoverScreen の取得は削除（代わりにuiRendererでオーバーレイを制御）
 
 // --- 画面切り替えヘルパー関数 ---
 /** 画面全体を制御し、指定した画面を表示する */
 export function showScreen(screenElement) {
-    [$titleScreen, $deckSelectionScreen, $gameContainer, $gameoverScreen].forEach(el => {
-        el.classList.add('hidden');
+    // 👈 存在する要素のみを処理リストに残す
+    [$titleScreen, $deckSelectionScreen, $gameContainer].forEach(el => {
+        if (el) { // 念のためnullチェック
+             el.classList.add('hidden');
+        }
     });
     screenElement.classList.remove('hidden');
 }
@@ -37,7 +40,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- タイトル画面 ---
     document.getElementById('start-deck-selection-button').addEventListener('click', () => {
         showDeckSelectionScreen();
-        gameState.selectedCards = []; // 選択デッキをリセット
         renderCardPool();
     });
 
@@ -51,9 +53,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('roll-dice-button').disabled = true;
         document.getElementById('reset-turn-button').disabled = true;
         updateDisplay();
+        showScreen($gameContainer); // 👈 デッキ確定後にゲーム画面へ遷移
     });
 
-    // --- ゲーム画面 ---
+    // --- ゲーム画面 ---\
 
     // ダイスを振るボタン
     document.getElementById('roll-dice-button').addEventListener('click', finalizeRollAndCalculate);
@@ -63,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const gameState = getGameState();
         gameState.currentDeck.forEach(c => c.used = false);
 
-        renderHand(gameState.currentDeck); // 🌟 renderHandを直接呼び出し
+        renderHand(gameState.currentDeck); 
         document.getElementById('roll-dice-button').disabled = true;
         document.getElementById('reset-turn-button').disabled = true;
     });
@@ -75,10 +78,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // --- ゲームオーバー画面 ---
+    // --- ゲーム終了オーバーレイ ---
+    // 👈 index.htmlの要素に合わせるため、idを 'restart-button' のままにしておく
     document.getElementById('restart-button').addEventListener('click', () => {
-        showDeckSelectionScreen();
-        gameState.selectedCards = []; // 選択デッキをリセット
-        renderCardPool();
+        resetGame(); // ゲームをリセットし、オーバーレイを非表示にする
+        // showScreen($gameContainer) は不要、resetGame内で処理される
     });
 });

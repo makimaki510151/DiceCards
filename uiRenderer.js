@@ -10,15 +10,16 @@ const $scoreInfo = document.getElementById('current-score');
 const $highScore = document.getElementById('high-score');
 const $handArea = document.getElementById('hand-area');
 const $diceFormulaArea = document.getElementById('dice-formula-area');
-const $gameoverScreen = document.getElementById('gameover-screen');
-const $finalScore = document.getElementById('final-score');
-const $finalHighScore = document.getElementById('final-high-score');
+// 👈 ゲーム終了オーバーレイの要素を取得
+const $gameEndOverlay = document.getElementById('game-end-overlay');
+const $finalScore = document.getElementById('overlay-final-score'); // 👈 HTMLに合わせてIDを修正
+const $finalHighScore = document.getElementById('overlay-final-high-score'); // 👈 HTMLに合わせてIDを修正
 
 let currentSelectedCardData = null; // { handIndex: number, cardId: string, targetType: string, cardElement: Element }
 let diceAnimationInterval = null;
 
 
-// --- ダイス目の描画ヘルパー関数 (NEW) ---
+// --- ダイス目の描画ヘルパー関数 ---
 
 /**
  * ダイス目を点（pips）で描画するHTMLコンテンツを生成
@@ -27,37 +28,12 @@ let diceAnimationInterval = null;
  * @returns {string} - ダイス目のHTML
  */
 function renderDiePips(value, finalized) {
-    if (!finalized && gameData.phase === 'ROLLING') {
-        // ローリング中は単に '?' やランダムな目でも良いが、今回はCSSアニメーションに頼るため空にしておく
-        return '';
-    }
-    
-    // 0-9のダイス目の点（pips）を描画。9は特殊なレイアウト
+    // 👈 ローリング中は renderRandomDiePips が処理するため、ここでは確定値/初期値のみ処理
+    if (!finalized && gameData.phase !== 'RESULT') return '<span>?</span>';
     if (value === 0 && finalized) return '<span>0</span>';
-    if (value === 0 && !finalized) return '<span>?</span>';
-    
-    let pips = [];
+
+    // 1-9のダイス目の点（pips）を描画。
     const pipCount = value;
-
-    // ダイスの点配置ロジック
-    // ダイスの値に基づいて、pips配列に配置用のクラス名を追加していく
-    if (pipCount === 1) pips.push('center');
-    if (pipCount >= 2) pips.push('top-left', 'bottom-right');
-    if (pipCount >= 3) pips.push('bottom-left', 'top-right');
-    if (pipCount === 4) { /* 2と3で4つ揃っているので特に変更なし */ }
-    if (pipCount === 5) pips.push('center');
-    if (pipCount === 6 || pipCount === 8) pips.push('middle-left', 'middle-right');
-    if (pipCount === 7) pips.push('middle-left', 'middle-right', 'center'); 
-    
-    // 9は特殊な配置、例として3x3で描画
-    if (pipCount === 9) {
-        pips = ['top-left', 'top-center', 'top-right', 
-                'middle-left', 'middle-center', 'middle-right', 
-                'bottom-left', 'bottom-center', 'bottom-right'];
-    }
-
-    // 6, 7, 8のダイスの目をより正確に表現するロジック
-    // 今回はシンプルな配置に留め、より正確な表現はCSSとマークアップに任せる
     
     let html = `<div class="die-pips die-value-${pipCount}">`;
     // 1-9のダイス目のクラスを付けてCSSで制御
@@ -69,6 +45,24 @@ function renderDiePips(value, finalized) {
     
     return html;
 }
+
+/**
+ * (NEW) ローリング中にランダムなダイス目（点）のHTMLを生成
+ * @returns {string} - ランダムなダイス目のHTML
+ */
+function renderRandomDiePips() {
+    const randomValue = Math.floor(Math.random() * 9) + 1; // 1-9のランダムな値
+    
+    let html = `<div class="die-pips die-value-${randomValue}">`;
+    for (let i = 0; i < randomValue; i++) {
+        html += `<span class="pip"></span>`;
+    }
+    html += `</div>`;
+    
+    return html;
+}
+
+
 // --- 描画関数 ---
 
 /** 全体の表示を更新 */
@@ -107,20 +101,26 @@ export function renderHand(deck) {
 /**
  * ダイスと計算式をレンダリング
  * @param {object} data - gameData
- * @param {boolean} finalized - 確定ロール後かどうか
+ * @param {boolean} [isStopping=false] - 停止プロセス中かどうか (finalizeRollAndCalculateから呼ばれる)
  */
-export function renderDiceFormula(data, finalized = false) {
-    $diceFormulaArea.innerHTML = '';
-
-    if (diceAnimationInterval) {
+export function renderDiceFormula(data, isStopping = false) {
+    
+    // 👈 アニメーションのクリアは最初に
+    if (isStopping && diceAnimationInterval) {
         clearInterval(diceAnimationInterval);
         diceAnimationInterval = null;
     }
+    
+    $diceFormulaArea.innerHTML = '';
+
 
     // ターゲットのハイライトを解除
     document.querySelectorAll('.dice-slot, .operator-slot').forEach(el => {
         el.classList.remove('selected-target');
     });
+    
+    // 👈 CARD_USE フェーズでもローリングを開始したいので、フラグを調整
+    const isRollingOrCardUse = data.phase === 'ROLLING' || data.phase === 'CARD_USE';
 
     for (let i = 0; i < data.dice.length; i++) {
         // 1. ダイススロット (D1, D2, ...)
@@ -129,22 +129,28 @@ export function renderDiceFormula(data, finalized = false) {
         $diceSlot.dataset.slotType = 'die';
         $diceSlot.dataset.index = i;
 
-        if (finalized) {
-            // finalizedがtrueの場合は、確定値をダイス目で表示
+        if (data.phase === 'RESULT') {
+            // 確定値（点）を表示
             $diceSlot.innerHTML = renderDiePips(data.dice[i].finalValue, true);
             $diceSlot.classList.remove('rolling');
+            $diceSlot.removeEventListener('click', handleTargetSelection);
         } else {
-            // カード使用フェーズ/ロール準備中
-            $diceSlot.innerHTML = renderDiePips(0, false); // 初期は '?'
-            $diceSlot.classList.remove('rolling');
-            $diceSlot.addEventListener('click', handleTargetSelection);
-        }
-        
-        // ロール中
-        if (data.phase === 'ROLLING') {
-            $diceSlot.classList.add('rolling');
-            // ロール中はrenderDiePipsは空を返すので、代わりにアニメーション用のダミーテキストを設定
-            $diceSlot.textContent = '?'; 
+            // カード使用フェーズ/ロール準備中/ローリング中
+            
+            if (isRollingOrCardUse) {
+                 // 👈 CARD_USE フェーズでもローリングアニメーション用のクラスを追加
+                $diceSlot.classList.add('rolling');
+                // 初期は空にして、setIntervalでランダムな目を設定
+                $diceSlot.innerHTML = '';
+            } else {
+                // 初期化時など、未確定の'?'を表示 (resetGame時に走る)
+                $diceSlot.innerHTML = renderDiePips(0, false); 
+            }
+            
+            // クリックハンドラはカード使用フェーズでのみ有効
+            if (data.phase === 'CARD_USE') {
+                $diceSlot.addEventListener('click', handleTargetSelection);
+            }
         }
 
         $diceFormulaArea.appendChild($diceSlot);
@@ -157,27 +163,28 @@ export function renderDiceFormula(data, finalized = false) {
             $operatorSlot.dataset.index = i;
             $operatorSlot.textContent = data.operators[i].op;
 
-            if (!finalized) {
+            if (data.phase === 'CARD_USE') {
                 $operatorSlot.addEventListener('click', handleTargetSelection);
+            } else {
+                $operatorSlot.removeEventListener('click', handleTargetSelection);
             }
 
             $diceFormulaArea.appendChild($operatorSlot);
         }
     }
 
-    // finalized=false、かつROLLINGフェーズの場合に、ダイス目をランダムに更新するアニメーションを開始
-    if (data.phase === 'ROLLING' && !finalized) {
+    // 👈 CARD_USE または ROLLING フェーズで、ランダムなダイス目（点）のアニメーションを開始
+    if (isRollingOrCardUse && !isStopping && diceAnimationInterval === null) {
         diceAnimationInterval = setInterval(() => {
             document.querySelectorAll('.dice-slot.rolling').forEach(el => {
-                // 0から9のランダムな数字に更新
-                // アラビア数字を仮で表示する
-                el.textContent = Math.floor(Math.random() * 10);
+                // ランダムな目（点）に更新
+                el.innerHTML = renderRandomDiePips();
             });
         }, 100); // 100msごとに更新
     }
     
     // 確定ロール後に、最終的な計算式と結果を表示
-    if (finalized) {
+    if (data.phase === 'RESULT') {
         const resultSpan = document.createElement('span');
         resultSpan.style.fontSize = '2em';
         resultSpan.style.fontWeight = 'bold';
@@ -197,13 +204,12 @@ export function finalizeDieDisplay(index, finalValue) {
     const $diceSlot = document.querySelector(`.dice-slot[data-index="${index}"]`);
     if ($diceSlot) {
         $diceSlot.classList.remove('rolling');
-        // アラビア数字表示をダイス目表示に切り替え
+        // 最終値（点）に切り替え
         $diceSlot.innerHTML = renderDiePips(finalValue, true); 
     }
 }
 
 // --- カード/ターゲット選択ロジック ---
-// (以下の関数は変更なし)
 
 /**
  * 手札からカードを選択
@@ -271,31 +277,31 @@ function handleTargetSelection(e) {
                 el.classList.remove('selected-target');
             });
             currentSelectedCardData = null;
-
-            // 使用済みカードの再レンダリングは不要。useCard内の処理でusedクラスが適用される。
         }
     }
 }
 
 
 /**
- * ゲーム終了画面の表示
+ * (NEW) ゲーム終了オーバーレイの表示
  */
-export function showGameOverScreen(finalScore, highScore) {
-    $finalScore.textContent = finalScore;
-    $finalHighScore.textContent = highScore;
+export function showGameEndOverlay(finalScore, highScore) {
+    // 👈 オーバーレイ要素がnullでないか確認
+    if ($finalScore) $finalScore.textContent = finalScore;
+    if ($finalHighScore) $finalHighScore.textContent = highScore;
     
-    // (NEW) 最終スコア画面で、確定したダイス式を再表示するために renderDiceFormula を呼び出す
-    // NOTE: gameCore.jsでphaseがRESULTになっていることを利用
-    renderDiceFormula(gameData, true);
-
-    showScreen($gameoverScreen);
+    // オーバーレイを表示
+    if ($gameEndOverlay) $gameEndOverlay.classList.remove('hidden');
 }
 
 // 他の画面切り替えヘルパー関数
 export function showTitleScreen() {
+    // 👈 ゲームオーバーオーバーレイを非表示に
+    if ($gameEndOverlay) $gameEndOverlay.classList.add('hidden');
     showScreen(document.getElementById('title-screen'));
 }
 export function showDeckSelectionScreen() {
+    // 👈 ゲームオーバーオーバーレイを非表示に
+    if ($gameEndOverlay) $gameEndOverlay.classList.add('hidden');
     showScreen(document.getElementById('deck-selection-screen'));
 }

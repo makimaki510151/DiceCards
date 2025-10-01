@@ -41,6 +41,8 @@ body {
 #game-container {
     display: flex;
     flex-direction: column;
+    position: relative;
+    /* オーバーレイの基準点に */
 }
 
 header {
@@ -390,8 +392,40 @@ header {
     /* アラビア数字を仮で表示する際のスタイル調整 */
     font-size: 1.8em;
     line-height: 1;
+    display: block;
+    /* pips表示のためflexを解除 */
+    /* `uiRenderer.js`でtextContentを設定しないので、CSSアニメーションに頼る */
+}
+
+/* --- ゲーム終了オーバーレイのスタイル (NEW) --- */
+#game-end-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.7);
+    /* 半透明の黒 */
     display: flex;
-    /* `uiRenderer.js`でtextContentを設定する際に中央に配置するため */
     justify-content: center;
     align-items: center;
+    z-index: 100;
+}
+
+.overlay-content {
+    background-color: var(--card-bg);
+    padding: 40px;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+    min-width: 300px;
+}
+
+.overlay-content h2 {
+    color: #FF0000;
+}
+
+.overlay-content h3 {
+    font-size: 2.5em;
+    margin: 10px 0;
 }

@@ -58,13 +58,16 @@
                 <button id="reset-turn-button" disabled>カード使用をリセット</button>
             </div>
         </main>
-    </div>
 
-    <div id="gameover-screen" class="screen hidden">
-        <h2>ゲーム終了！</h2>
-        <p>最終得点: <span id="final-score"></span></p>
-        <p>最高得点: <span id="final-high-score"></span></p>
-        <button id="restart-button">もう一度遊ぶ</button>
+        <div id="game-end-overlay" class="overlay hidden">
+            <div class="overlay-content">
+                <h2>ゲーム終了！</h2>
+                <h3>最終得点: <span id="overlay-final-score"></span></h3> 
+                <p>最高得点: <span id="overlay-final-high-score"></span></p>
+                <button id="restart-button">もう一度遊ぶ</button>
+            </div>
+        </div>
+
     </div>
 
     <script type="module" src="main.js"></script>
